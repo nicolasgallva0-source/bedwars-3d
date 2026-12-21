@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>BedWars 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#86c9ff;font-family:system-ui,Arial;color:white;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 3px #17233b}
+.panel{background:#14233dcc;border:1px solid #ffffff44;border-radius:12px;padding:9px 12px;backdrop-filter:blur(5px)}
+#top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+#stats{font-weight:800;font-size:14px;line-height:1.55}#objective{font-size:12px;max-width:46%;text-align:right}
+#msg{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-weight:900;font-size:clamp(20px,4vw,34px);text-align:center;white-space:pre-line}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:25px;color:#fff9}
+#bottom{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:end}
+button{pointer-events:auto;border:1px solid #ffffff66;background:#20385fe8;color:white;border-radius:12px;padding:12px 15px;font-weight:900;font-size:14px;box-shadow:0 3px 0 #101a32;touch-action:none}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #101a32}
+#shop{position:absolute;right:12px;top:100px;display:flex;flex-direction:column;gap:7px}
+#shop button{font-size:12px;padding:9px 10px}
+#mobile{position:absolute;bottom:18px;left:14px;display:none;gap:8px;pointer-events:auto}
+#mobile button{width:58px;height:58px;border-radius:50%;padding:0;font-size:22px}
+#actions{position:absolute;bottom:18px;right:14px;display:none;gap:8px;pointer-events:auto}
+#actions button{width:68px;height:68px;border-radius:50%;padding:0}
+#hint{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);font-size:12px;text-align:center;background:#14233dcc;padding:7px 10px;border-radius:9px;max-width:90%}
+#overlay{position:fixed;inset:0;background:linear-gradient(#132c50cc,#081222ee);display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:5}
+#card{max-width:480px;background:#172c4bf2;border:1px solid #ffffff44;border-radius:20px;padding:24px;box-shadow:0 20px 60px #0008}
+h1{font-size:38px;margin:0 0 6px;color:#ffdf68}#card p{line-height:1.5;color:#e5efff}#start{background:#e8a72b;color:#241b0a;font-size:18px;padding:14px 28px}
+@media(pointer:coarse){#mobile,#actions{display:flex}#hint{bottom:95px}#bottom{bottom:92px}#shop{top:95px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div id="top"><div id="stats" class="panel">❤️ 100　🪙 0<br>🛏️ Sua cama: intacta</div><div id="objective" class="panel">BEDWARS 3D<br>Proteja sua cama e destrua a dos bots!</div></div>
+ <div id="msg"></div><div id="cross">+</div>
+ <div id="shop"><button id="buySword">⚔️ Espada (8)</button><button id="buyBlock">🧱 Blocos (3)</button><button id="buyHeal">❤️ Cura (5)</button></div>
+ <div id="hint">WASD: mover · Mouse: olhar · Clique: atacar · Espaço: pular</div>
+ <div id="mobile"><button data-move="forward">▲</button><button data-move="left">◀</button><button data-move="back">▼</button><button data-move="right">▶</button></div>
+ <div id="actions"><button id="jump">PULAR</button><button id="attack">⚔️</button></div>
+ <div id="bottom"><button id="sound">🔊 Som ligado</button><button id="restart">↻ Reiniciar</button></div>
+</div>
+<div id="overlay"><div id="card"><h1>BEDWARS 3D</h1><p>Uma batalha nas ilhas! Colete moedas, compre equipamentos, proteja sua cama e destrua a cama inimiga para vencer.</p><p><b>PC:</b> WASD + mouse + clique<br><b>Celular:</b> botões na tela e arraste para olhar</p><button id="start">JOGAR AGORA</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bd0ff);scene.fog=new THREE.Fog(0x8bd0ff,35,100);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,200);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.querySelector('#game').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x597b43,2));const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-12,25,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
+const grass=mat(0x4caf50),dirt=mat(0x79502d),stone=mat(0x8c9aa6),blue=mat(0x328be8),red=mat(0xe64b4b),wood=mat(0x9b6637),gold=mat(0xffc928),white=mat(0xffffff);
+function box(x,y,z,sx,sy,sz,m){let o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+function island(x,z,color){box(x,-1.1,z,12,2,12,grass);box(x,-2.25,z,10.8,.35,10.8,dirt);for(let i=0;i<8;i++){let a=i*Math.PI/4;box(x+Math.cos(a)*5.2,-2.7,z+Math.sin(a)*5.2,.8,1.2,.8,dirt)}}
+island(0,0);island(0,-27);island(0,27);
+function bridge(z1,z2){let mid=(z1+z2)/2,len=Math.abs(z2-z1)-12;for(let i=0;i<len;i+=1.4)box(0,-.35,z1+(z2>z1?1:-1)*(6+i),2.2,.45,1.5,wood)}
+bridge(0,-27);bridge(0,27);
+function bed(z,color){let b=box(0,.05,z,2.8,.55,1.5,color);box(0,.42,z-.25,2.8,.3,1.5,white);box(0,.68,z-.25,2.8,.18,1.5,color);return b}
+const playerBed=bed(3,blue),enemyBed=bed(-24,red);
+function tree(x,z){box(x,1,z,.7,3,.7,wood);let crown= new THREE.Mesh(new THREE.ConeGeometry(2,4,6),mat(0x16833a));crown.position.set(x,3,z);scene.add(crown)}
+tree(-4,3);tree(4,-4);tree(4,25);tree(-4,-30);
+const player={x:0,y:0,z:7,hp:100,coins:0,blocks:8,sword:1,vy:0,bed:true,alive:true};
+function makeBot(x,z,id){let g=new THREE.Group();let body=new THREE.Mesh(new THREE.BoxGeometry(.9,1.25,.55),red);body.position.y=1.15;g.add(body);let head=new THREE.Mesh(new THREE.BoxGeometry(.75,.7,.7),mat(0xffc99b));head.position.y=2.12;g.add(head);let eye=mat(0x222222);for(let xx of [-.18,.18]){let e=new THREE.Mesh(new THREE.BoxGeometry(.08,.08,.04),eye);e.position.set(xx,2.2,.36);g.add(e)}g.position.set(x,0,z);scene.add(g);return {g,hp:60,x,z,id,attack:0,alive:true}}
+let bots=[makeBot(-1,-19,1),makeBot(2,-20,2)];let keys={},mobile={};let yaw=0,pitch=0,started=false,ended=false,soundOn=true,audio;
+function beep(f=440,d=.08,type='sine'){if(!soundOn)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),v=audio.createGain();o.type=type;o.frequency.value=f;v.gain.setValueAtTime(.08,audio.currentTime);v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(v);v.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
+function say(t){document.querySelector('#msg').textContent=t;setTimeout(()=>{if(document.querySelector('#msg').textContent===t)document.querySelector('#msg').textContent=''},1800)}
+function updateHud(){document.querySelector('#stats').innerHTML=`❤️ ${Math.max(0,player.hp)}　🪙 ${player.coins}<br>🛏️ Sua cama: ${player.bed?'intacta':'DESTRUÍDA'}<br>🧱 ${player.blocks} blocos　⚔️ ${player.sword===2?'Forte':'Básica'}`}
+function end(t){ended=true;say(t);document.querySelector('#overlay').style.display='flex';document.querySelector('#card').innerHTML=`<h1>${t}</h1><p>Moedas: ${player.coins}</p><button id="again">JOGAR DE NOVO</button>`;document.querySelector('#again').onclick=reset}
+function reset(){location.reload()}
+document.querySelector('#start').onclick=()=>{document.querySelector('#overlay').style.display='none';started=true;audio??=new (window.AudioContext||window.webkitAudioContext)();beep(600,.12)};
+document.querySelector('#restart').onclick=reset;
+document.querySelector('#sound').onclick=()=>{soundOn=!soundOn;document.querySelector('#sound').textContent=soundOn?'🔊 Som ligado':'🔇 Som desligado'};
+document.querySelector('#buySword').onclick=()=>{if(player.coins>=8&&player.sword===1){player.coins-=8;player.sword=2;say('Espada forte comprada!');beep(700)}else say('Precisa de 8 moedas!')};
+document.querySelector('#buyBlock').onclick=()=>{if(player.coins>=3){player.coins-=3;player.blocks+=8;say('+8 blocos!');beep(500)}else say('Precisa de 3 moedas!')};
+document.querySelector('#buyHeal').onclick=()=>{if(player.coins>=5&&player.hp<100){player.coins-=5;player.hp=Math.min(100,player.hp+35);say('Você se curou!');beep(800)}else say('Precisa de 5 moedas!')};
+document.querySelector('#jump').onclick=()=>{if(player.y<=.02)player.vy=.19};
+document.querySelector('#attack').onclick=attack;
+document.querySelectorAll('[data-move]').forEach(b=>{let k=b.dataset.move;b.onpointerdown=e=>{e.preventDefault();mobile[k]=true};b.onpointerup=b.onpointerleave=()=>mobile[k]=false});
+let dragging=false,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){dragging=true;lastX=e.clientX;lastY=e.clientY}else{dragging=true;lastX=e.clientX;lastY=e.clientY}});window.addEventListener('pointerup',()=>dragging=false);window.addEventListener('pointermove',e=>{if(dragging&&started){yaw-=(e.clientX-lastX)*.005;pitch=Math.max(-.6,Math.min(.6,pitch+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY}});
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.code==='Space'&&player.y<=.02)player.vy=.19;if(e.key===' '||e.key.startsWith('Arrow'))e.preventDefault()});window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+renderer.domElement.addEventListener('click',()=>{if(started&& !ended && document.pointerLockElement!==renderer.domElement && matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0025;pitch=Math.max(-.6,Math.min(.6,pitch-e.movementY*.002))}});
+function attack(){if(!started||ended)return;beep(180,.1,'sawtooth');let hit=false;for(let b of bots){if(!b.alive)continue;let dx=b.x-player.x,dz=b.z-player.z,dist=Math.hypot(dx,dz);if(dist<3.3){b.hp-=player.sword===2?40:25;hit=true;if(b.hp<=0){b.alive=false;scene.remove(b.g);player.coins+=5;say('Bot derrotado! +5 moedas');beep(900,.2)}else say('Acertou o bot!')}}if(!hit)say('Ataque! Chegue mais perto.');updateHud()}
+let pickups=[];function coin(){let c=new THREE.Mesh(new THREE.TorusGeometry(.35,.12,8,16),gold);c.rotation.x=Math.PI/2;c.position.set((Math.random()-.5)*7,.35,(Math.random()-.5)*7);scene.add(c);pickups.push(c)}for(let i=0;i<5;i++)coin();
+let tick=0;
+function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04);if(started&&!ended){tick+=dt;
+let f=(keys.w||keys.arrowup||mobile.forward?1:0)-(keys.s||keys.arrowdown||mobile.back?1:0),s=(keys.d||keys.arrowright||mobile.right?1:0)-(keys.a||keys.arrowleft||mobile.left?1:0);let speed=.12,dx=Math.sin(yaw)*f+Math.cos(yaw)*s,dz=-Math.cos(yaw)*f+Math.sin(yaw)*s;let n=Math.hypot(dx,dz)||1;player.x+=dx/n*speed;player.z+=dz/n*speed;
+if(keys[' ']&&player.y<=.02)player.vy=.19;player.vy-=.009;player.y=Math.max(0,player.y+player.vy);if(player.y===0)player.vy=0;
+player.x=Math.max(-5.3,Math.min(5.3,player.x));player.z=Math.max(-34,Math.min(34,player.z));
+if(Math.abs(player.z)<6.5&&Math.abs(player.x)>1.3){player.z=player.z<0?-6.5:6.5}
+for(let b of bots){if(!b.alive)continue;let dx=player.x-b.x,dz=player.z-b.z,d=Math.hypot(dx,dz);if(d>1.6){b.x+=dx/d*.035;b.z+=dz/d*.035;b.g.position.set(b.x,0,b.z)}else if(tick>b.attack){b.attack=tick+1.2;player.hp-=8;beep(100,.12,'square');say('O bot te acertou!');if(player.hp<=0){player.hp=0;end('VOCÊ PERDEU!')}}}
+if(tick>5){tick=0;coin()}
+for(let i=pickups.length-1;i>=0;i--){let c=pickups[i];if(Math.hypot(c.position.x-player.x,c.position.z-player.z)<1.4){scene.remove(c);pickups.splice(i,1);player.coins++;beep(950,.08);say('+1 moeda');}}
+if(!player.bed&&player.hp<=0)end('SUA CAMA FOI DESTRUÍDA!');
+}
+camera.position.set(player.x,2.3+player.y,player.z);let look=new THREE.Vector3(player.x+Math.sin(yaw)*Math.cos(pitch)*8,2.3+player.y+Math.sin(pitch)*8,player.z-Math.cos(yaw)*Math.cos(pitch)*8);camera.lookAt(look);
+renderer.render(scene,camera);updateHud()}
+const clock=new THREE.Clock();loop();
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
